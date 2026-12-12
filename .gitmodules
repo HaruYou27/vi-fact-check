@@ -1,0 +1,3 @@
+[submodule "viya-base"]
+	path = viya-base
+	url = git@hf.co:hiepho/viya-base
