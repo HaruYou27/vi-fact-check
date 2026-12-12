@@ -12,10 +12,14 @@
   let currentMode = 'web';
   let lastPayload = null;
   let toastTimer = null;
+  let modelsCatalog = {};
   let historyItems = JSON.parse(localStorage.getItem('viya_history') || '[]');
 
   const el = {
     themeToggle: document.getElementById('themeToggle'),
+    headerModelBadge: document.getElementById('headerModelBadge'),
+    modelSelect: document.getElementById('modelSelect'),
+    modelStatusHint: document.getElementById('modelStatusHint'),
     tabWeb: document.getElementById('tabWeb'),
     tabManual: document.getElementById('tabManual'),
     webOptionsPanel: document.getElementById('webOptionsPanel'),
@@ -39,6 +43,7 @@
     loadingTitle: document.getElementById('loadingTitle'),
     loadingSubtitle: document.getElementById('loadingSubtitle'),
     resultsContainer: document.getElementById('resultsContainer'),
+    verdictModelTag: document.getElementById('verdictModelTag'),
     verdictBadge: document.getElementById('verdictBadge'),
     confidencePill: document.getElementById('confidencePill'),
     latencyText: document.getElementById('latencyText'),
@@ -184,6 +189,7 @@
     };
 
     const activeStyle = styles[choice] || styles.nei;
+    el.verdictModelTag.textContent = pred.model_label || el.modelSelect.options[el.modelSelect.selectedIndex]?.text || '';
     el.verdictBadge.textContent = activeStyle.label;
     el.verdictBadge.className = `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border ${activeStyle.badgeClass}`;
     el.verdictDescription.textContent = activeStyle.desc;
@@ -292,7 +298,11 @@
       return;
     }
 
+    const selectedModelId = el.modelSelect.value;
+    const selectedLabel = modelsCatalog[selectedModelId]?.short_name || selectedModelId;
+
     const body = {
+      model_id: selectedModelId,
       claim,
       mode: currentMode,
       serper_api_key: el.serperKeyInput.value.trim(),
@@ -303,10 +313,10 @@
     setLoading(
       true,
       currentMode === 'web'
-        ? 'Searching live web & running VIYA-base...'
-        : 'Running local VIYA-base inference...',
+        ? `Searching live web & running ${selectedLabel}...`
+        : `Running local ${selectedLabel} inference...`,
       currentMode === 'web'
-        ? 'Fetching top Serper.dev articles and evaluating claim locally'
+        ? 'Fetching top Serper.dev articles and evaluating claim locally (first run loads weights into RAM)'
         : 'Scoring claim against your manual evidence text'
     );
 
@@ -324,7 +334,8 @@
 
       renderResults(data);
       saveToHistory(data);
-      showToast(`Verified in ${data.prediction.latency_ms} ms`);
+      refreshStatus();
+      showToast(`Verified with ${selectedLabel} in ${data.prediction.latency_ms} ms`);
     } catch (err) {
       showError(err.message);
     } finally {
@@ -334,10 +345,13 @@
 
   async function verifySingleSource(claim, src) {
     hideError();
+    const selectedModelId = el.modelSelect.value;
+    const selectedLabel = modelsCatalog[selectedModelId]?.short_name || selectedModelId;
+
     setLoading(
       true,
-      `Re-evaluating against ${src.domain}...`,
-      'Running single-source VIYA-base forward pass'
+      `Re-evaluating against ${src.domain} (${selectedLabel})...`,
+      'Running single-source forward pass'
     );
 
     try {
@@ -345,6 +359,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          model_id: selectedModelId,
           claim,
           source_text: src.used_text,
         }),
@@ -361,6 +376,7 @@
         prediction: data.prediction,
       };
       renderResults(updatedPayload);
+      refreshStatus();
       showToast(`Updated verdict using ${src.domain}`);
     } catch (err) {
       showError(err.message);
@@ -375,12 +391,16 @@
   function saveToHistory(payload) {
     const entry = {
       claim: payload.claim,
+      modelShort: payload.prediction.model_short || 'VIYA',
       verdict: payload.prediction.choice,
       confidence: payload.prediction.confidence,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       payload,
     };
-    historyItems = [entry, ...historyItems.filter((h) => h.claim !== payload.claim)].slice(0, 8);
+    historyItems = [
+      entry,
+      ...historyItems.filter((h) => !(h.claim === payload.claim && h.modelShort === entry.modelShort)),
+    ].slice(0, 10);
     localStorage.setItem('viya_history', JSON.stringify(historyItems));
     renderHistory();
   }
@@ -407,12 +427,21 @@
 
       row.innerHTML = `
         <span class="truncate text-slate-700 dark:text-slate-300 font-medium">${escapeHtml(item.claim)}</span>
-        <span class="shrink-0 uppercase text-[10px] font-bold px-2 py-0.5 rounded-md ${colorCls}">
-          ${escapeHtml(item.verdict)}
-        </span>
+        <div class="shrink-0 flex items-center gap-1.5">
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+            ${escapeHtml(item.modelShort || 'VIYA')}
+          </span>
+          <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded-md ${colorCls}">
+            ${escapeHtml(item.verdict)}
+          </span>
+        </div>
       `;
       row.addEventListener('click', () => {
         el.claimInput.value = item.claim;
+        if (item.payload?.prediction?.model_id && modelsCatalog[item.payload.prediction.model_id]) {
+          el.modelSelect.value = item.payload.prediction.model_id;
+          updateModelUIState();
+        }
         renderResults(item.payload);
       });
       el.historyList.appendChild(row);
@@ -422,10 +451,61 @@
   // -------------------------------------------------------------------------
   // Event Listener Wiring & Startup
   // -------------------------------------------------------------------------
+  function updateModelUIState() {
+    const selectedId = el.modelSelect.value;
+    localStorage.setItem('viya_selected_model', selectedId);
+    const meta = modelsCatalog[selectedId];
+    if (!meta) return;
+
+    if (el.headerModelBadge) {
+      el.headerModelBadge.textContent = meta.badge;
+    }
+    if (meta.loaded) {
+      el.modelStatusHint.textContent = 'Loaded in RAM';
+      el.modelStatusHint.className = 'text-[11px] font-medium text-emerald-600 dark:text-emerald-400';
+    } else if (meta.has_local) {
+      el.modelStatusHint.textContent = 'Cloned locally (loads on run)';
+      el.modelStatusHint.className = 'text-[11px] font-medium text-indigo-600 dark:text-indigo-400';
+    } else {
+      el.modelStatusHint.textContent = 'Downloads from HF on first run';
+      el.modelStatusHint.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
+    }
+  }
+
+  function refreshStatus() {
+    return fetch('/api/status')
+      .then((res) => res.json())
+      .then((info) => {
+        if (Array.isArray(info.models)) {
+          modelsCatalog = {};
+          info.models.forEach((m) => {
+            modelsCatalog[m.id] = m;
+          });
+          updateModelUIState();
+        }
+
+        const keyFileName = info.key_file_name || 'serper_api_key.txt';
+        if (info.has_file_serper_key) {
+          el.envKeyStatus.textContent = `Loaded from ${keyFileName} (optional override)`;
+          el.envKeyStatus.classList.replace('text-slate-400', 'text-emerald-600');
+          el.serperKeyInput.placeholder = `Using key from ${keyFileName}`;
+        } else {
+          el.envKeyStatus.textContent = `${keyFileName} not found`;
+          el.envKeyStatus.placeholder = `Create ${keyFileName} or paste key here`;
+        }
+      })
+      .catch(() => {});
+  }
+
   function initEventListeners() {
     el.themeToggle.addEventListener('click', () => {
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('viya_theme', isDark ? 'dark' : 'light');
+    });
+
+    el.modelSelect.addEventListener('change', () => {
+      hideError();
+      updateModelUIState();
     });
 
     el.tabWeb.addEventListener('click', () => setMode('web'));
@@ -502,25 +582,17 @@
     initEventListeners();
     renderHistory();
 
+    const savedModel = localStorage.getItem('viya_selected_model');
+    if (savedModel && el.modelSelect.querySelector(`option[value="${savedModel}"]`)) {
+      el.modelSelect.value = savedModel;
+    }
+
     const savedSerperKey = localStorage.getItem('viya_serper_key') || '';
     if (savedSerperKey) {
       el.serperKeyInput.value = savedSerperKey;
     }
 
-    fetch('/api/status')
-      .then((res) => res.json())
-      .then((info) => {
-        const keyFileName = info.key_file_name || 'serper_api_key.txt';
-        if (info.has_file_serper_key) {
-          el.envKeyStatus.textContent = `Loaded from ${keyFileName} (optional override)`;
-          el.envKeyStatus.classList.replace('text-slate-400', 'text-emerald-600');
-          el.serperKeyInput.placeholder = `Using key from ${keyFileName}`;
-        } else {
-          el.envKeyStatus.textContent = `${keyFileName} not found`;
-          el.serperKeyInput.placeholder = `Create ${keyFileName} or paste key here`;
-        }
-      })
-      .catch(() => {});
+    refreshStatus();
   }
 
   bootstrap();

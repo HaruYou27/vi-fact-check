@@ -1,3 +1,12 @@
 [submodule "viya-base"]
 	path = viya-base
 	url = git@hf.co:hiepho/viya-base
+[submodule "cafebert-ViFactCheck-FC"]
+	path = cafebert-ViFactCheck-FC
+	url = git@hf.co:BaoNhan/cafebert-ViFactCheck-FC
+[submodule "vibert-base-cased-ViFactCheck-FC"]
+	path = vibert-base-cased-ViFactCheck-FC
+	url = git@hf.co:BaoNhan/vibert-base-cased-ViFactCheck-FC
+[submodule "bn-newsbert-ViFactCheck-FC"]
+	path = bn-newsbert-ViFactCheck-FC
+	url = git@hf.co:BaoNhan/bn-newsbert-ViFactCheck-FC

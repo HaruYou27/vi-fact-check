@@ -1,2 +1,11 @@
-# vi-fact-check
-Local Zero-Shot Decision &amp; Live Web Verification
+# About
+Fact checking for Vietnamese News using small local LLM.
+
+All model is fine-tuned on https://huggingface.co/datasets/tranthaihoa/vifactcheck
+
+I made this for a school project.
+
+# Requirement
+Install all Python requirement. Then run main.py.
+
+Also require A Serper dev key for live web search.
