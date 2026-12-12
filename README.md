@@ -9,3 +9,7 @@ I made this for a school project.
 Install all Python requirement. Then run main.py.
 
 Also require A Serper dev key for live web search.
+
+Require ```git-xet```to download model.
+
+Run to clone model ```git submodule init```
