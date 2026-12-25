@@ -123,7 +123,7 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 def get_or_load_model(model_id: str) -> dict:
     """Load and cache the requested model in memory (thread-safe)."""
     if model_id not in MODEL_CONFIGS:
-        raise ValueError(f"Unsupported model '{model_id}'.")
+        raise ValueError(f"Mô hình không được hỗ trợ: '{model_id}'.")
 
     if model_id in loaded_models:
         return loaded_models[model_id]
@@ -140,8 +140,8 @@ def get_or_load_model(model_id: str) -> dict:
 
         if cfg.get("require_local") and not has_local:
             raise FileNotFoundError(
-                f"Local model directory not found at '{local_path}'. "
-                "Update VIYA_MODEL_PATH or clone the model repository locally."
+                f"Không tìm thấy thư mục mô hình cục bộ tại '{local_path}'. "
+                "Hãy cập nhật VIYA_MODEL_PATH hoặc clone kho mô hình về máy."
             )
 
         source = local_path if has_local else cfg["hf_repo"]
@@ -173,7 +173,7 @@ def get_or_load_model(model_id: str) -> dict:
                 "lock": threading.Lock(),
             }
         else:
-            # Load Hugging Face sequence classification model (CafeBERT / BN-NewsBERT ViFactCheck-FC)
+            # Load Hugging Face sequence classification model (CafeBERT / BN-NewsBERT / ViBERT ViFactCheck-FC)
             try:
                 tokenizer = AutoTokenizer.from_pretrained(source, use_fast=False, local_files_only=has_local)
             except Exception:
@@ -215,9 +215,9 @@ def extract_domain(url: str) -> str:
     """Extract clean hostname from a URL."""
     try:
         netloc = urlparse(url).netloc
-        return netloc.removeprefix("www.") or "Web Source"
+        return netloc.removeprefix("www.") or "Nguồn Web"
     except Exception:
-        return "Web Source"
+        return "Nguồn Web"
 
 
 def scrape_article_text(url: str, timeout: int = 6) -> str:
@@ -262,7 +262,7 @@ def fetch_serper_sources(claim: str, api_key: str, num_results: int = 3) -> list
 
     resp = requests.post(search_url, json=payload, headers=headers, timeout=12)
     if resp.status_code == 401 or resp.status_code == 403:
-        raise PermissionError("Invalid or unauthorized Serper.dev API key.")
+        raise PermissionError("Khóa API Serper.dev không hợp lệ hoặc không có quyền truy cập.")
     resp.raise_for_status()
 
     data = resp.json()
@@ -271,7 +271,7 @@ def fetch_serper_sources(claim: str, api_key: str, num_results: int = 3) -> list
 
     for item in organic[:num_results]:
         link = item.get("link", "")
-        title = item.get("title", "Untitled Source")
+        title = item.get("title", "Nguồn không có tiêu đề")
         snippet = item.get("snippet", "")
         scraped = scrape_article_text(link) if link else ""
 
@@ -330,7 +330,7 @@ def run_model_inference(model_id: str, claim: str, evidence: str) -> dict:
     """Execute thread-safe local forward pass on the selected fact-checking model."""
     cfg = MODEL_CONFIGS.get(model_id)
     if not cfg:
-        raise ValueError(f"Unknown model_id '{model_id}'.")
+        raise ValueError(f"Không tìm thấy mô hình '{model_id}'.")
 
     entry = get_or_load_model(model_id)
 
@@ -388,7 +388,7 @@ def run_model_inference(model_id: str, claim: str, evidence: str) -> dict:
             "raw_output": raw_output,
         }
 
-    # Transformers sequence classification backend (CafeBERT / BN-NewsBERT ViFactCheck-FC)
+    # Transformers sequence classification backend (CafeBERT / BN-NewsBERT / ViBERT ViFactCheck-FC)
     tokenizer = entry["tokenizer"]
     hf_model = entry["model"]
     max_length = entry["max_length"]
@@ -506,17 +506,17 @@ def api_verify():
     num_results = int(data.get("num_results") or 3)
 
     if not claim:
-        return jsonify({"error": "Please enter a claim to verify."}), 400
+        return jsonify({"error": "Vui lòng nhập tuyên bố cần kiểm chứng."}), 400
 
     try:
         if mode == "manual":
             if not manual_evidence:
-                return jsonify({"error": "Please provide evidence text in Manual Evidence mode."}), 400
+                return jsonify({"error": "Vui lòng nhập nội dung bằng chứng ở chế độ Nhập thủ công."}), 400
             evidence = manual_evidence[:MAX_EVIDENCE_CHARS]
             sources = [{
-                "title": "Manual User Evidence",
+                "title": "Bằng chứng nhập thủ công",
                 "link": "",
-                "domain": "Local Input",
+                "domain": "Nhập cục bộ",
                 "snippet": evidence[:220],
                 "scraped_chars": len(evidence),
                 "source_type": "manual",
@@ -527,15 +527,15 @@ def api_verify():
             if not api_key:
                 return jsonify({
                     "error": (
-                        f"Serper.dev API key not found. Paste your key into '{SERPER_KEY_FILE}' "
-                        "or enter it in the Web UI input box."
+                        f"Không tìm thấy khóa API Serper.dev. Hãy dán khóa vào tệp '{SERPER_KEY_FILE}' "
+                        "hoặc nhập trực tiếp vào ô trên giao diện web."
                     )
                 }), 400
 
             sources = fetch_serper_sources(claim, api_key, num_results=num_results)
             if not sources:
                 return jsonify({
-                    "error": "No web results were found for this claim. Try rephrasing it."
+                    "error": "Không tìm thấy kết quả web nào cho tuyên bố này. Hãy thử diễn đạt lại."
                 }), 404
 
             evidence = build_combined_evidence(sources, max_chars=MAX_EVIDENCE_CHARS)
@@ -553,9 +553,9 @@ def api_verify():
     except PermissionError as auth_err:
         return jsonify({"error": str(auth_err)}), 401
     except requests.RequestException as req_err:
-        return jsonify({"error": f"Web search request failed: {req_err}"}), 502
+        return jsonify({"error": f"Yêu cầu tìm kiếm web thất bại: {req_err}"}), 502
     except Exception as exc:
-        return jsonify({"error": f"Inference error: {exc}"}), 500
+        return jsonify({"error": f"Lỗi suy luận: {exc}"}), 500
 
 
 @app.route("/api/verify_source", methods=["POST"])
@@ -567,7 +567,7 @@ def api_verify_source():
     source_text = (data.get("source_text") or "").strip()
 
     if not claim or not source_text:
-        return jsonify({"error": "Both claim and source_text are required."}), 400
+        return jsonify({"error": "Cần cung cấp đầy đủ cả tuyên bố và nội dung nguồn."}), 400
 
     try:
         evidence = source_text[:MAX_EVIDENCE_CHARS]
@@ -577,7 +577,7 @@ def api_verify_source():
             "prediction": prediction,
         })
     except Exception as exc:
-        return jsonify({"error": f"Inference error: {exc}"}), 500
+        return jsonify({"error": f"Lỗi suy luận: {exc}"}), 500
 
 
 # ---------------------------------------------------------------------------

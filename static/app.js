@@ -1,5 +1,5 @@
 /**
- * Client-side logic for VIYA-base Local Fact-Check Studio.
+ * Client-side logic for VIYA-base Local Fact-Check Studio (Vietnamese UI).
  * Communicates with the local Flask backend (/api/status, /api/verify, /api/verify_source).
  */
 
@@ -148,13 +148,13 @@
       el.tabManual.className = inactiveTabCls;
       el.webOptionsPanel.classList.remove('hidden');
       el.manualOptionsPanel.classList.add('hidden');
-      el.verifyBtnText.textContent = 'Search & Verify Claim';
+      el.verifyBtnText.textContent = 'Tìm kiếm & Kiểm chứng';
     } else {
       el.tabManual.className = activeTabCls;
       el.tabWeb.className = inactiveTabCls;
       el.manualOptionsPanel.classList.remove('hidden');
       el.webOptionsPanel.classList.add('hidden');
-      el.verifyBtnText.textContent = 'Verify Against Manual Evidence';
+      el.verifyBtnText.textContent = 'Kiểm chứng với bằng chứng thủ công';
     }
   }
 
@@ -169,22 +169,22 @@
 
     const styles = {
       supports: {
-        label: 'SUPPORTS · XÁC NHẬN ĐÚNG',
+        label: 'ỦNG HỘ · XÁC NHẬN ĐÚNG',
         badgeClass:
           'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800',
-        desc: 'The retrieved evidence confirms that the claim is accurate.',
+        desc: 'Bằng chứng thu thập được xác nhận tuyên bố là đúng.',
       },
       refutes: {
-        label: 'REFUTES · BÁC BỎ / SAI',
+        label: 'BÁC BỎ · THÔNG TIN SAI',
         badgeClass:
           'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800',
-        desc: 'The retrieved evidence contradicts or disproves the claim.',
+        desc: 'Bằng chứng thu thập được mâu thuẫn hoặc bác bỏ tuyên bố.',
       },
       nei: {
-        label: 'NOT ENOUGH INFO · KHÔNG ĐỦ THÔNG TIN',
+        label: 'CHƯA ĐỦ THÔNG TIN',
         badgeClass:
           'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800',
-        desc: 'The retrieved evidence does not contain enough information to confirm or refute the claim.',
+        desc: 'Bằng chứng thu thập được chưa đủ cơ sở để xác nhận hay bác bỏ tuyên bố.',
       },
     };
 
@@ -195,7 +195,7 @@
     el.verdictDescription.textContent = activeStyle.desc;
 
     const confPct = ((pred.confidence || 0) * 100).toFixed(1);
-    el.confidencePill.textContent = `Confidence: ${confPct}%`;
+    el.confidencePill.textContent = `Độ tin cậy: ${confPct}%`;
     el.latencyText.textContent = `${pred.latency_ms} ms`;
 
     const pSup = Math.min(100, Math.max(0, (probs.supports || 0) * 100));
@@ -223,10 +223,10 @@
 
       const badgeText =
         src.source_type === 'article'
-          ? `Scraped Article (${src.scraped_chars.toLocaleString()} chars)`
+          ? `Bài báo đã trích xuất (${src.scraped_chars.toLocaleString('vi-VN')} ký tự)`
           : src.source_type === 'manual'
-          ? 'Manual Input'
-          : 'Search Snippet';
+          ? 'Nhập thủ công'
+          : 'Đoạn trích tìm kiếm';
 
       card.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -244,7 +244,7 @@
               ? `
             <a href="${escapeHtml(src.link)}" target="_blank" rel="noopener noreferrer"
                class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
-              <span>Open</span>
+              <span>Mở</span>
               <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
               </svg>
@@ -264,7 +264,7 @@
             ? `
           <div class="pt-1">
             <button type="button" class="single-source-btn text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300">
-              Verify claim using only this source →
+              Chỉ kiểm chứng với nguồn này →
             </button>
           </div>
         `
@@ -294,7 +294,7 @@
     hideError();
     const claim = el.claimInput.value.trim();
     if (!claim) {
-      showError('Please enter a claim to verify.');
+      showError('Vui lòng nhập tuyên bố cần kiểm chứng.');
       return;
     }
 
@@ -313,11 +313,11 @@
     setLoading(
       true,
       currentMode === 'web'
-        ? `Searching live web & running ${selectedLabel}...`
-        : `Running local ${selectedLabel} inference...`,
+        ? `Đang tìm web & chạy ${selectedLabel}...`
+        : `Đang chạy ${selectedLabel} cục bộ...`,
       currentMode === 'web'
-        ? 'Fetching top Serper.dev articles and evaluating claim locally (first run loads weights into RAM)'
-        : 'Scoring claim against your manual evidence text'
+        ? 'Đang lấy bài báo hàng đầu từ Serper.dev và đánh giá cục bộ (lần đầu sẽ nạp mô hình vào RAM)'
+        : 'Đang chấm điểm tuyên bố dựa trên bằng chứng bạn nhập'
     );
 
     try {
@@ -329,13 +329,13 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Verification failed.');
+        throw new Error(data.error || 'Kiểm chứng thất bại.');
       }
 
       renderResults(data);
       saveToHistory(data);
       refreshStatus();
-      showToast(`Verified with ${selectedLabel} in ${data.prediction.latency_ms} ms`);
+      showToast(`Đã kiểm chứng bằng ${selectedLabel} trong ${data.prediction.latency_ms} ms`);
     } catch (err) {
       showError(err.message);
     } finally {
@@ -350,8 +350,8 @@
 
     setLoading(
       true,
-      `Re-evaluating against ${src.domain} (${selectedLabel})...`,
-      'Running single-source forward pass'
+      `Đang đánh giá lại với ${src.domain} (${selectedLabel})...`,
+      'Đang chạy lượt suy luận đơn nguồn'
     );
 
     try {
@@ -367,7 +367,7 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Single-source verification failed.');
+        throw new Error(data.error || 'Kiểm chứng đơn nguồn thất bại.');
       }
 
       const updatedPayload = {
@@ -377,7 +377,7 @@
       };
       renderResults(updatedPayload);
       refreshStatus();
-      showToast(`Updated verdict using ${src.domain}`);
+      showToast(`Đã cập nhật kết luận theo nguồn ${src.domain}`);
     } catch (err) {
       showError(err.message);
     } finally {
@@ -394,7 +394,7 @@
       modelShort: payload.prediction.model_short || 'VIYA',
       verdict: payload.prediction.choice,
       confidence: payload.prediction.confidence,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       payload,
     };
     historyItems = [
@@ -407,7 +407,7 @@
 
   function renderHistory() {
     if (!historyItems.length) {
-      el.historyList.innerHTML = '<p class="italic text-slate-400">No verification history yet.</p>';
+      el.historyList.innerHTML = '<p class="italic text-slate-400">Chưa có lịch sử kiểm chứng.</p>';
       return;
     }
 
@@ -417,6 +417,12 @@
       nei: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/70',
     };
 
+    const verdictLabels = {
+      supports: 'ỦNG HỘ',
+      refutes: 'BÁC BỎ',
+      nei: 'CHƯA ĐỦ TT',
+    };
+
     el.historyList.innerHTML = '';
     historyItems.forEach((item) => {
       const row = document.createElement('button');
@@ -424,6 +430,7 @@
       row.className =
         'w-full text-left p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition flex items-center justify-between gap-2';
       const colorCls = badgeColors[item.verdict] || badgeColors.nei;
+      const verdictText = verdictLabels[item.verdict] || verdictLabels.nei;
 
       row.innerHTML = `
         <span class="truncate text-slate-700 dark:text-slate-300 font-medium">${escapeHtml(item.claim)}</span>
@@ -431,8 +438,8 @@
           <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
             ${escapeHtml(item.modelShort || 'VIYA')}
           </span>
-          <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded-md ${colorCls}">
-            ${escapeHtml(item.verdict)}
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${colorCls}">
+            ${escapeHtml(verdictText)}
           </span>
         </div>
       `;
@@ -461,13 +468,13 @@
       el.headerModelBadge.textContent = meta.badge;
     }
     if (meta.loaded) {
-      el.modelStatusHint.textContent = 'Loaded in RAM';
+      el.modelStatusHint.textContent = 'Đã nạp trong RAM';
       el.modelStatusHint.className = 'text-[11px] font-medium text-emerald-600 dark:text-emerald-400';
     } else if (meta.has_local) {
-      el.modelStatusHint.textContent = 'Cloned locally (loads on run)';
+      el.modelStatusHint.textContent = 'Đã clone cục bộ (nạp khi chạy)';
       el.modelStatusHint.className = 'text-[11px] font-medium text-indigo-600 dark:text-indigo-400';
     } else {
-      el.modelStatusHint.textContent = 'Downloads from HF on first run';
+      el.modelStatusHint.textContent = 'Tự tải từ HF khi chạy lần đầu';
       el.modelStatusHint.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
     }
   }
@@ -486,12 +493,12 @@
 
         const keyFileName = info.key_file_name || 'serper_api_key.txt';
         if (info.has_file_serper_key) {
-          el.envKeyStatus.textContent = `Loaded from ${keyFileName} (optional override)`;
+          el.envKeyStatus.textContent = `Đã đọc từ ${keyFileName} (có thể ghi đè)`;
           el.envKeyStatus.classList.replace('text-slate-400', 'text-emerald-600');
-          el.serperKeyInput.placeholder = `Using key from ${keyFileName}`;
+          el.serperKeyInput.placeholder = `Đang dùng khóa từ ${keyFileName}`;
         } else {
-          el.envKeyStatus.textContent = `${keyFileName} not found`;
-          el.envKeyStatus.placeholder = `Create ${keyFileName} or paste key here`;
+          el.envKeyStatus.textContent = `Không tìm thấy ${keyFileName}`;
+          el.serperKeyInput.placeholder = `Tạo tệp ${keyFileName} hoặc dán khóa tại đây`;
         }
       })
       .catch(() => {});
@@ -514,7 +521,7 @@
     el.toggleKeyVis.addEventListener('click', () => {
       const isPassword = el.serperKeyInput.type === 'password';
       el.serperKeyInput.type = isPassword ? 'text' : 'password';
-      el.toggleKeyVis.textContent = isPassword ? 'Hide' : 'Show';
+      el.toggleKeyVis.textContent = isPassword ? 'Ẩn' : 'Hiện';
     });
 
     el.serperKeyInput.addEventListener('input', () => {
@@ -538,7 +545,7 @@
         el.manualEvidenceInput.value = btn.getAttribute('data-evidence') || '';
         el.charCounter.textContent = `${el.manualEvidenceInput.value.length} / 3300`;
         hideError();
-        showToast('Sample claim loaded');
+        showToast('Đã nạp tuyên bố mẫu');
       });
     });
 
@@ -566,14 +573,14 @@
       tempArea.select();
       document.execCommand('copy');
       document.body.removeChild(tempArea);
-      showToast('Raw VIYA JSON copied to clipboard');
+      showToast('Đã sao chép JSON gốc vào bộ nhớ tạm');
     });
 
     el.clearHistoryBtn.addEventListener('click', () => {
       historyItems = [];
       localStorage.removeItem('viya_history');
       renderHistory();
-      showToast('History cleared');
+      showToast('Đã xóa lịch sử');
     });
   }
 
